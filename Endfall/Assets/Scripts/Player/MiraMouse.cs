@@ -208,8 +208,10 @@ public class MiraMouse : MonoBehaviour
             timerTiro -= Time.deltaTime;
         }
 
-        bool miraAtiva = apertandoAtirar || timerTiro > 0;
-        float pesoAlvo = miraAtiva ? 1f : 0f;
+        // A pose da mira e dos bracos acompanha o cursor continuamente.
+        // O disparo apenas utiliza a rotacao atual do PontoDeDisparo;
+        // nao e mais necessario atirar para atualizar a pose visual.
+        const float pesoAlvo = 1f;
         float sensibilidade = ConfiguracoesJogo.SensibilidadeMira;
         pesoMira = Mathf.MoveTowards(pesoMira, pesoAlvo,
             Time.deltaTime * velocidadeTransicao * sensibilidade);
