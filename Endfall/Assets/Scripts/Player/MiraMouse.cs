@@ -49,7 +49,6 @@ public class MiraMouse : MonoBehaviour
     private sealed class EstadoBraco
     {
         public Transform alvo;
-        public Transform pivoOmbro;
         public Vector3 basePosicao;
         public Quaternion baseRotacao;
         public Vector3 ultimaPosicao;
@@ -59,9 +58,6 @@ public class MiraMouse : MonoBehaviour
         public EstadoBraco(Transform transformBraco)
         {
             alvo = transformBraco;
-            // No prefab atual, bone_1 e a referencia superior do SpriteSkin.
-            // Usamos sua origem como pivô para manter o encaixe do ombro.
-            pivoOmbro = alvo.Find("bone_1");
             basePosicao = alvo.localPosition;
             baseRotacao = alvo.localRotation;
             ultimaPosicao = basePosicao;
@@ -268,11 +264,13 @@ public class MiraMouse : MonoBehaviour
         // Counter-rotation moderada do braco nos angulos acentuados.
         // O Ponto De Disparo e irmao dos bracos; sua rotacao nao muda.
         float sinal = Mathf.Sign(Mathf.DeltaAngle(0f, angulo));
-        AplicarPose(bracoFrente, -sinal * correcaoBracoFrente * intensidade);
-        AplicarPose(bracoTras, -sinal * correcaoBracoTras * intensidade);
+        AplicarPose(bracoFrente, -sinal * correcaoBracoFrente * intensidade,
+            new Vector3(1.2f * intensidade, 0.2f * intensidade, 0f));
+        AplicarPose(bracoTras, -sinal * correcaoBracoTras * intensidade,
+            new Vector3(0.65f * intensidade, 0.1f * intensidade, 0f));
     }
 
-    private static void AplicarPose(EstadoBraco braco, float graus)
+    private static void AplicarPose(EstadoBraco braco, float graus, Vector3 deslocamento)
     {
         if (braco == null || braco.alvo == null) return;
 
@@ -288,20 +286,8 @@ public class MiraMouse : MonoBehaviour
             braco.baseRotacao = braco.alvo.localRotation;
         }
 
-        Quaternion rotacaoAdicional = Quaternion.Euler(0f, 0f, graus);
-        Quaternion rotacaoFinal = braco.baseRotacao * rotacaoAdicional;
-
-        // Gira o sprite ao redor da origem do osso superior (ombro),
-        // compensando a posicao para que a articulacao nao deslize.
-        // Nao altera a hierarquia, o Animator, o SpriteSkin ou o disparo.
-        Vector3 pivoLocal = braco.pivoOmbro != null
-            ? braco.pivoOmbro.localPosition
-            : Vector3.zero;
-
-        braco.alvo.localPosition = braco.basePosicao +
-            braco.baseRotacao * pivoLocal -
-            rotacaoFinal * pivoLocal;
-        braco.alvo.localRotation = rotacaoFinal;
+        braco.alvo.localPosition = braco.basePosicao + deslocamento;
+        braco.alvo.localRotation = braco.baseRotacao * Quaternion.Euler(0f, 0f, graus);
         braco.ultimaPosicao = braco.alvo.localPosition;
         braco.ultimaRotacao = braco.alvo.localRotation;
         braco.alterado = true;
