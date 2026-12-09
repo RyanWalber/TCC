@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.U2D.Animation;
 
 public class MiraMouse : MonoBehaviour
 {
@@ -49,15 +50,23 @@ public class MiraMouse : MonoBehaviour
     private sealed class EstadoBraco
     {
         public Transform alvo;
+        public Transform raizOmbro;
+        public Vector3 ancoraOmbroNoCorpo;
         public Vector3 basePosicao;
         public Quaternion baseRotacao;
         public Vector3 ultimaPosicao;
         public Quaternion ultimaRotacao;
         public bool alterado;
 
-        public EstadoBraco(Transform transformBraco)
+        public EstadoBraco(Transform transformBraco, Transform corpo)
         {
             alvo = transformBraco;
+            SpriteSkin skin = alvo.GetComponent<SpriteSkin>();
+            raizOmbro = skin != null ? skin.rootBone : alvo.Find("bone_1");
+
+            if (raizOmbro != null && corpo != null)
+                ancoraOmbroNoCorpo = corpo.InverseTransformPoint(raizOmbro.position);
+
             basePosicao = alvo.localPosition;
             baseRotacao = alvo.localRotation;
             ultimaPosicao = basePosicao;
@@ -74,23 +83,22 @@ public class MiraMouse : MonoBehaviour
         rotacaoNeutraBraco = transform.localRotation;
         ultimaRotacaoAplicada = rotacaoNeutraBraco;
 
-        // Caminhos confirmados no prefab usado pela Kaya.
-        Transform frente = transform.Find("kayaseparada_4");
-        Transform tras = transform.Find("kayaseparada_3");
-        if (frente != null && tras != null)
-        {
-            bracoFrente = new EstadoBraco(frente);
-            bracoTras = new EstadoBraco(tras);
-        }
-        else
-        {
-            // Prefabs alternativos nao recebem nenhuma modificacao.
-            corrigirPoseExtrema = false;
-        }
-
         if (aniKaya == null && transform.parent != null)
         {
             aniKaya = transform.parent;
+        }
+
+        // Os ombros sao ancorados pelos ossos raiz reais do SpriteSkin.
+        Transform frente = transform.Find("kayaseparada_4");
+        Transform tras = transform.Find("kayaseparada_3");
+        if (frente != null && tras != null && aniKaya != null)
+        {
+            bracoFrente = new EstadoBraco(frente, aniKaya);
+            bracoTras = new EstadoBraco(tras, aniKaya);
+        }
+        else
+        {
+            corrigirPoseExtrema = false;
         }
 
         if (aniKaya != null)
@@ -147,6 +155,7 @@ public class MiraMouse : MonoBehaviour
                 transform.localRotation = rotacaoNeutraBraco;
             rotacaoAplicadaNoFrameAnterior = false;
             CorrigirBracos(0f, 0f);
+            FixarOmbrosNoCorpo();
             return;
         }
 
@@ -223,6 +232,7 @@ public class MiraMouse : MonoBehaviour
             ultimaRotacaoAplicada = transform.localRotation;
             rotacaoAplicadaNoFrameAnterior = estabilizarPoseBraco;
             CorrigirBracos(0f, 0f);
+            FixarOmbrosNoCorpo();
             return;
         }
 
@@ -245,6 +255,7 @@ public class MiraMouse : MonoBehaviour
         ultimaRotacaoAplicada = transform.localRotation;
         rotacaoAplicadaNoFrameAnterior = estabilizarPoseBraco;
         CorrigirBracos(anguloMiraSuavizado, pesoMira);
+        FixarOmbrosNoCorpo();
     }
 
     private void CorrigirBracos(float angulo, float peso)
@@ -264,13 +275,27 @@ public class MiraMouse : MonoBehaviour
         // Counter-rotation moderada do braco nos angulos acentuados.
         // O Ponto De Disparo e irmao dos bracos; sua rotacao nao muda.
         float sinal = Mathf.Sign(Mathf.DeltaAngle(0f, angulo));
-        AplicarPose(bracoFrente, -sinal * correcaoBracoFrente * intensidade,
-            new Vector3(1.2f * intensidade, 0.2f * intensidade, 0f));
-        AplicarPose(bracoTras, -sinal * correcaoBracoTras * intensidade,
-            new Vector3(0.65f * intensidade, 0.1f * intensidade, 0f));
+        AplicarPose(bracoFrente, -sinal * correcaoBracoFrente * intensidade);
+        AplicarPose(bracoTras, -sinal * correcaoBracoTras * intensidade);
     }
 
-    private static void AplicarPose(EstadoBraco braco, float graus, Vector3 deslocamento)
+    private void FixarOmbrosNoCorpo()
+    {
+        FixarOmbro(bracoFrente);
+        FixarOmbro(bracoTras);
+    }
+
+    private void FixarOmbro(EstadoBraco braco)
+    {
+        if (braco == null || braco.alvo == null || braco.raizOmbro == null || aniKaya == null)
+            return;
+
+        Vector3 ancoraMundo = aniKaya.TransformPoint(braco.ancoraOmbroNoCorpo);
+        braco.alvo.position += ancoraMundo - braco.raizOmbro.position;
+        braco.ultimaPosicao = braco.alvo.localPosition;
+    }
+
+    private static void AplicarPose(EstadoBraco braco, float graus)
     {
         if (braco == null || braco.alvo == null) return;
 
@@ -286,7 +311,7 @@ public class MiraMouse : MonoBehaviour
             braco.baseRotacao = braco.alvo.localRotation;
         }
 
-        braco.alvo.localPosition = braco.basePosicao + deslocamento;
+        braco.alvo.localPosition = braco.basePosicao;
         braco.alvo.localRotation = braco.baseRotacao * Quaternion.Euler(0f, 0f, graus);
         braco.ultimaPosicao = braco.alvo.localPosition;
         braco.ultimaRotacao = braco.alvo.localRotation;
